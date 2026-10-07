@@ -110,7 +110,7 @@
 #include "ui/instanceview/InstanceView.h"
 #include "ui/themes/ITheme.h"
 #include "ui/themes/ThemeManager.h"
-#include "ui/widgets/EditableLabel.h"
+#include "ui/widgets/InstanceSidePanel.h"
 
 #include "minecraft/PackProfile.h"
 #include "minecraft/VersionFile.h"
@@ -165,45 +165,19 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
 
         // if you try to add a widget to a toolbar in a .ui file
         // qt designer will delete it when you save the file >:(
-        // HACK: the toolbar interferes with the sizing for some reason
-        auto* infoWidget = new QWidget(this);
-        auto* infoLayout = new QVBoxLayout(infoWidget);
-        infoLayout->setContentsMargins(2, 0, 2, 0);
-
-        m_changeIconButton = new QToolButton(infoWidget);
-        m_changeIconButton->setObjectName(QStringLiteral("changeIconButton"));
-        m_changeIconButton->setIconSize({ ui->instanceToolBar->minimumWidth(), 80 });
-        m_changeIconButton->setAutoRaise(true);
-        updateInstanceToolIcon("default");
-        m_changeIconButton->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-        connect(m_changeIconButton, &QToolButton::clicked, this, &MainWindow::on_actionChangeInstIcon_triggered);
-        infoLayout->addWidget(m_changeIconButton);
-
-        m_nameLabel = new EditableLabel(infoWidget);
-        m_nameLabel->setObjectName(QStringLiteral("nameLabel"));
-        m_nameLabel->setText(tr("No Instance Selected"));
-        connect(m_nameLabel, &EditableLabel::textChanged, this, [this](const QString& newName) {
-            if (m_selectedInstance == nullptr) {
-                return;
-            }
-            auto* instances = APPLICATION->instances();
-            const auto oldName = m_selectedInstance->name();
-            const bool ok = instances->setData(instances->index(instances->getInstIndex(m_selectedInstance)), newName, Qt::EditRole);
-            if (!ok) {
-                m_nameLabel->setText(m_selectedInstance->name());
-                return;
-            }
-
-            handleInstanceRename(oldName, m_selectedInstance->name());
-            m_nameLabel->setText(m_selectedInstance->name());
-        });
-
-        infoLayout->addWidget(m_nameLabel);
-
-        m_instanceInfoWidget = ui->instanceToolBar->insertWidgetBefore(ui->actionLaunchInstance, infoWidget);
-        Q_ASSERT(m_instanceInfoWidget != nullptr);
-
-        m_instanceToolBarTopSeparator = ui->instanceToolBar->insertSeparator(ui->actionLaunchInstance);
+        instancePanel = new InstanceSidePanel({ .launch = ui->actionLaunchInstance,
+                                                .kill = ui->actionKillInstance,
+                                                .changeIcon = ui->actionChangeInstIcon,
+                                                .rename = ui->actionRenameInstance,
+                                                .edit = ui->actionEditInstance,
+                                                .changeGroup = ui->actionChangeInstGroup,
+                                                .viewFolder = ui->actionViewSelectedInstFolder,
+                                                .exportInstance = ui->actionExportInstance,
+                                                .copy = ui->actionCopyInstance,
+                                                .deleteInstance = ui->actionDeleteInstance,
+                                                .createShortcut = ui->actionCreateInstanceShortcut },
+                                              this);
+        ui->instanceToolBar->QToolBar::addWidget(instancePanel);
     }
 
     // set the menu for the folders help, accounts, and export tool buttons
@@ -448,7 +422,6 @@ void MainWindow::retranslateUi()
         m_statusLeft->setText(m_selectedInstance->getStatusbarDescription());
     } else {
         m_statusLeft->setText(tr("No instance selected"));
-        m_nameLabel->setText(tr("No Instance Selected"));
     }
 
     ui->retranslateUi(this);
@@ -459,7 +432,8 @@ void MainWindow::retranslateUi()
         ui->actionAccountsButton->setText(profileLabel);
     }
 
-    m_changeIconButton->setToolTip(ui->actionChangeInstIcon->toolTip());
+    if (instancePanel)
+        instancePanel->retranslate();
 
     // replace the %1 with the launcher display name in some actions
     if (helpMenuButton->toolTip().contains("%1"))
@@ -1219,14 +1193,16 @@ void MainWindow::on_actionChangeInstIcon_triggered()
         m_selectedInstance->setIconKey(dlg.selectedIconKey);
         auto icon = APPLICATION->icons()->getIcon(dlg.selectedIconKey);
         ui->actionChangeInstIcon->setIcon(icon);
-        m_changeIconButton->setIcon(icon);
+        instancePanel->setIcon(icon);
     }
 }
 
 void MainWindow::iconUpdated(QString icon)
 {
     if (icon == m_currentInstIcon) {
-        updateInstanceToolIcon(icon);
+        auto new_icon = APPLICATION->icons()->getIcon(m_currentInstIcon);
+        ui->actionChangeInstIcon->setIcon(new_icon);
+        instancePanel->setIcon(new_icon);
     }
 }
 
@@ -1235,7 +1211,7 @@ void MainWindow::updateInstanceToolIcon(QString new_icon)
     m_currentInstIcon = new_icon;
     auto icon = APPLICATION->icons()->getIcon(m_currentInstIcon);
     ui->actionChangeInstIcon->setIcon(icon);
-    m_changeIconButton->setIcon(icon);
+    instancePanel->setIcon(icon);
 }
 
 void MainWindow::setSelectedInstanceById(const QString& id)
@@ -1718,7 +1694,7 @@ void MainWindow::instanceChanged(const QModelIndex& current, [[maybe_unused]] co
 
         ui->actionKillInstance->setEnabled(m_selectedInstance->isRunning());
         ui->actionExportInstance->setEnabled(m_selectedInstance->canExport());
-        m_nameLabel->setText(m_selectedInstance->name());
+        instancePanel->setInstance(m_selectedInstance);
         m_statusLeft->setText(m_selectedInstance->getStatusbarDescription());
         updateStatusCenter();
         updateInstanceToolIcon(m_selectedInstance->iconKey());
@@ -1760,8 +1736,8 @@ void MainWindow::selectionBad()
     ui->instanceToolBar->setEnabled(false);
     setInstanceActionsEnabled(false);
     updateLaunchButton();
-    m_nameLabel->setText(tr("No Instance Selected"));
-    updateInstanceToolIcon("default");
+    instancePanel->setInstance(nullptr);
+    updateInstanceToolIcon("grass");
 
     // ...and then see if we can enable the previously selected instance
     setSelectedInstanceById(APPLICATION->settings()->get("SelectedInstance").toString());
@@ -1832,18 +1808,9 @@ void MainWindow::refreshCurrentInstance()
 
 void MainWindow::updateInstanceToolBarOrientation(Qt::Orientation orientation)
 {
-    ui->instanceToolBar->removeAction(ui->actionRenameInstance);
-    ui->instanceToolBar->removeAction(ui->actionChangeInstIcon);
-
-    if (orientation == Qt::Vertical) {
-        m_instanceInfoWidget->setVisible(true);
-    } else {
-        m_instanceInfoWidget->setVisible(false);
-        ui->instanceToolBar->insertActionBefore(m_instanceToolBarTopSeparator, ui->actionRenameInstance);
-        ui->instanceToolBar->insertActionBefore(m_instanceToolBarTopSeparator, ui->actionChangeInstIcon);
-    }
-    // HACK: sync size (no, I don't know why this works)
-    ui->instanceToolBar->resize(0, 0);
+    // Elytra: the instance side panel only works as a vertical column
+    if (orientation != Qt::Vertical)
+        ui->instanceToolBar->setOrientation(Qt::Vertical);
 }
 
 void MainWindow::handleInstanceRename(const QString& before, const QString& after)

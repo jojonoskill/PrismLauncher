@@ -54,6 +54,7 @@ class QTextEdit;
 class QToolButton;
 class InstanceProxyModel;
 class MinecraftInstance;
+class InstanceSidePanel;
 class MinecraftLauncher;
 class BaseProfilerFactory;
 class InstanceView;
@@ -246,10 +247,7 @@ class MainWindow : public QMainWindow {
     QToolButton* newsLabel = nullptr;
     QLabel* m_statusLeft = nullptr;
     QLabel* m_statusCenter = nullptr;
-    QToolButton* m_changeIconButton = nullptr;
-    QAction* m_instanceToolBarTopSeparator = nullptr;
-    QAction* m_instanceInfoWidget = nullptr;
-    EditableLabel* m_nameLabel = nullptr;
+    InstanceSidePanel* instancePanel = nullptr;
     QToolButton* helpMenuButton = nullptr;
     KonamiCode* secretEventFilter = nullptr;
 
