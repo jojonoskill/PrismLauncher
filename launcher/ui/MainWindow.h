@@ -41,6 +41,7 @@
 #pragma once
 
 #include <QMainWindow>
+#include <QPointer>
 #include <QProcess>
 #include <QTimer>
 
@@ -60,6 +61,7 @@ class BaseProfilerFactory;
 class InstanceView;
 class KonamiCode;
 class InstanceTask;
+class ServersWindow;
 
 namespace Ui {
 class MainWindow;
@@ -94,6 +96,8 @@ class MainWindow : public QMainWindow {
     void on_actionAbout_triggered();
 
     void on_actionAddInstance_triggered();
+
+    void on_actionServers_triggered();
 
     void on_actionREDDIT_triggered();
 
@@ -236,6 +240,8 @@ class MainWindow : public QMainWindow {
     void setInstanceActionsEnabled(bool enabled);
 
     void runModalTask(Task* task);
+    /// asks to stop running dedicated servers before quitting; returns true when it is fine to close now
+    bool confirmStopServers();
     void instanceFromInstanceTask(InstanceTask* task);
 
     void handleInstanceRename(const QString& before, const QString& after);
@@ -257,6 +263,7 @@ class MainWindow : public QMainWindow {
     unique_qobject_ptr<NewsChecker> m_newsChecker;
 
     MinecraftInstance* m_selectedInstance = nullptr;
+    QPointer<ServersWindow> m_serversWindow;
     QString m_currentInstIcon;
 
     // managed by the application object
