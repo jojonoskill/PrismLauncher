@@ -96,10 +96,8 @@ QList<ServerBackup> list(ServerInstance* server)
             backup.kind = ServerBackup::Kind::Zip;
 
             MMCZip::ArchiveReader reader(backup.path);
-            if (auto entry = reader.goToFile(ServerBackupOps::suPropertiesName)) {
-                int status = 0;
-                const auto data = entry->readAll(&status);
-                const auto props = ServerBackupOps::parseSuProperties(data);
+            if (auto data = reader.readFile(ServerBackupOps::suPropertiesName)) {
+                const auto props = ServerBackupOps::parseSuProperties(*data);
                 if (props.valid) {
                     backup.kind = ServerBackup::Kind::ServerUtilities;
                     if (props.created.isValid())

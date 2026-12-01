@@ -407,7 +407,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
     spacer->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Expanding);
     ui->navRail->insertWidget(ui->actionCheckUpdate, spacer);
 
-    connect(ui->navRail, &QToolBar::orientationChanged, [this](Qt::Orientation) { ui->navRail->setOrientation(Qt::Vertical); });
+    connect(ui->navRail, &QToolBar::orientationChanged, this, [this](Qt::Orientation) { ui->navRail->setOrientation(Qt::Vertical); });
 
     // Short labels for the rail; menus keep using the full action text.
     ui->actionAddInstance->setIconText(tr("Add"));

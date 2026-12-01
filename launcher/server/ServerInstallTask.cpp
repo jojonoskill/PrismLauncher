@@ -170,7 +170,7 @@ void ServerInstallTask::executeTask()
             QUrl url(m_source.trimmed());
             auto zipPath = FS::PathCombine(m_result->rootDir(), "download.zip");
             auto job = makeShared<NetJob>(tr("Server pack download"), APPLICATION->network());
-            job->addNetAction(Net::Download::makeFile(url, zipPath));
+            job->addNetAction(Net::Request::makeFile(url, zipPath));
             connect(job.get(), &NetJob::succeeded, this, [this, zipPath] {
                 m_current.reset();
                 if (m_aborting) {
@@ -279,7 +279,7 @@ void ServerInstallTask::copyFolder()
         qint64 done = 0;
         FS::copy copy(src, dst);
         // runs in this worker thread (no receiver context): only post progress to the task
-        QObject::connect(&copy, &FS::copy::fileCopied, [&done, total, self](const QString&) {
+        QObject::connect(&copy, &FS::copy::fileCopied, &copy, [&done, total, self](const QString&) {
             ++done;
             if (done % 25 == 0 || done == total) {
                 QMetaObject::invokeMethod(

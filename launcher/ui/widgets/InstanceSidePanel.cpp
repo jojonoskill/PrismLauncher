@@ -42,7 +42,7 @@ QString describeInstance(BaseInstance* instance)
 {
     auto* minecraft = dynamic_cast<MinecraftInstance*>(instance);
     if (!minecraft) {
-        return instance->typeName();
+        return instance->getStatusbarDescription();
     }
 
     auto* profile = minecraft->getPackProfile();

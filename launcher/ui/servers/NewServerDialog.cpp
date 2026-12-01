@@ -315,7 +315,7 @@ void NewServerDialog::accept()
     auto task = std::make_unique<ServerInstallTask>(APPLICATION->servers(), m_nameEdit->text().trimmed(), sourceKind(), sourceText());
     {
         ProgressDialog progress(this);
-        progress.setSkipButton(true, tr("Abort"));
+        progress.showSkipButton(tr("Abort"));
         progress.execWithTask(task.get());
     }
 
